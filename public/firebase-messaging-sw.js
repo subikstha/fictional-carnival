@@ -16,43 +16,43 @@ if (!firebase.apps.length) {
 const messaging = firebase.messaging();
 
 // 1. Custom Push event handler
-// self.addEventListener("push", (event) => {
-//   console.log("[SW] Push event received");
+self.addEventListener("push", (event) => {
+  console.log("[SW] Push event received");
 
-//   if (!event.data) return;
+  if (!event.data) return;
 
-//   let payload;
-//   try {
-//     payload = event.data.json();
-//   } catch (error) {
-//     console.error("Failed to parse push data", error);
-//     return;
-//   }
+  let payload;
+  try {
+    payload = event.data.json();
+  } catch (error) {
+    console.error("Failed to parse push data", error);
+    return;
+  }
 
-//   // Extract safely from both blocks
-//   const notification = payload.notification || {};
-//   const data = payload.data || {};
+  // Extract safely from both blocks
+  const notification = payload.notification || {};
+  const data = payload.data || {};
 
-//   const title = notification.title || data.title || "New notification";
-//   const body = notification.body || data.body || "";
-//   const icon = notification.icon || data.icon || "/favicon.ico";
+  const title = notification.title || data.title || "New notification";
+  const body = notification.body || data.body || "";
+  const icon = notification.icon || data.icon || "/favicon.ico";
 
-//   // Merge data so actionUrl is guaranteed to be available on click
-//   const clickData = {
-//     ...data,
-//     ...notification,
-//     actionUrl: data.actionUrl || data.url || notification.click_action || "/",
-//   };
+  // Merge data so actionUrl is guaranteed to be available on click
+  const clickData = {
+    ...data,
+    ...notification,
+    actionUrl: data.actionUrl || data.url || notification.click_action || "/",
+  };
 
-//   const options = {
-//     body: body,
-//     icon: icon,
-//     badge: notification.badge || data.badge || "/favicon.ico",
-//     data: clickData,
-//   };
+  const options = {
+    body: body,
+    icon: icon,
+    badge: notification.badge || data.badge || "/favicon.ico",
+    data: clickData,
+  };
 
-//   event.waitUntil(self.registration.showNotification(title, options));
-// });
+  event.waitUntil(self.registration.showNotification(title, options));
+});
 
 // 2. Notification click handler
 self.addEventListener("notificationclick", (event) => {
