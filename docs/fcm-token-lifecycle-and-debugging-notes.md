@@ -142,3 +142,55 @@ Depending on what you want to test:
    - Skip both `/api/notifications/unregister-token` and `deleteToken(messaging)` in `components/LogoutButton.tsx`.
 3. **Test multiple active tokens with no code changes:**
    - Use two separate browser profiles (e.g., Chrome Profile 1 and Chrome Profile 2, or Chrome + Edge).
+
+---
+
+## 9. Avoiding Duplicate Notifications in the Frontend
+
+`adminMessaging.sendEachForMulticast` in `app/api/notifications/send/route.ts` sends **one** message per token. However, if the payload includes a `notification` block **and** `public/firebase-messaging-sw.js` both initializes `firebase.messaging()` and registers a custom `self.addEventListener("push", ...)` listener, two handlers react to the same push in the background:
+
+1. `firebase.messaging()` automatically displays `payload.notification`.
+2. The custom `push` listener also calls `self.registration.showNotification(...)`.
+
+### Ways to Prevent Duplicate Notifications
+
+1. **Keep `notification` on the server + remove custom `push` listener:**
+   - Let `firebase.messaging()` handle background notifications automatically and `onMessage` in `components/PushManager.tsx` handle foreground display.
+   - If you keep a custom `notificationclick` handler in `public/firebase-messaging-sw.js`, read `payloadData.FCM_MSG?.data?.actionUrl` (in addition to `payloadData.actionUrl`) or configure `webpush.fcmOptions.link` on the server.
+2. **Send a data-only payload (remove `notification` block) + keep custom `push` listener:**
+   - Remove `notification: { title, body }` from `app/api/notifications/send/route.ts` and send only `data: { title, body, actionUrl, ... }`.
+   - Firebase's SDK won't auto-display anything, giving your custom `push` listener full control over `icon`, `badge`, `actions`, `tag`, and `event.notification.data.actionUrl`.
+   - Note: Every background push must call `showNotification()` (required on iOS Safari).
+3. **Data-only payload + `messaging.onBackgroundMessage()`:**
+   - Remove the `notification` block on the server and replace `self.addEventListener("push", ...)` with `messaging.onBackgroundMessage((payload) => { ... })`.
+   - Only fires when the tab is in the background, avoiding overlap with foreground `onMessage`.
+4. **Skip in custom `push` listener when `payload.notification` exists:**
+   - Keep both, and add `if (payload.notification) return;` at the top of `self.addEventListener("push", ...)` as a safeguard when endpoints send mixed payload formats.
+5. **Use `tag` for browser-level deduplication (safety net):**
+   - Pass a consistent `tag` (e.g., via `webpush.notification.tag` and `showNotification(title, { tag })`) so the browser replaces an existing notification with the same `tag` instead of stacking two.
+
+### Deep Dive: How `tag` Deduplication Works
+
+In the browser Notifications API (`self.registration.showNotification(title, { tag })`), `tag` is an identifier string for a notification:
+- If a notification with the **same `tag`** is already displayed, the browser **replaces** it with the new one instead of stacking a second notification.
+- To avoid later notifications overwriting unrelated earlier ones, `tag` should be **unique per notification** (e.g., the DB `notifications.id` or a UUID), not a static string.
+
+**Using `tag` when both `self.addEventListener("push")` and the `notification` block are present:**
+- It only deduplicates if **both** handlers use the **exact same `tag`**:
+  1. Set `webpush: { notification: { tag: notificationId } }` in `app/api/notifications/send/route.ts` (and/or include it in `data`).
+  2. Pass `tag: notification.tag || data.tag` into `self.registration.showNotification(title, options)` in `public/firebase-messaging-sw.js`.
+- If `webpush.notification.tag` is omitted on the server, Firebase's built-in notification will not share your custom `tag` and **2 notifications will still appear**.
+- **Limitations:** `showNotification()` still runs twice (which can cause brief toast flicker on some OSes). `tag` is best used for updating/replacing notifications (e.g., `"3 new messages"` replacing `"2 new messages"`) or deduplicating retries, while removing either the custom `push` listener or the `notification` block is the cleaner root fix.
+
+### Frontend-Only Fixes (When the Backend Sends Both `notification` and `data`)
+
+Even if the backend cannot be changed and always sends both `notification` and `data`, `public/firebase-messaging-sw.js` can prevent duplicate notifications on its own in three ways:
+
+1. **Remove `self.addEventListener("push", ...)` (simplest):**
+   - Let `firebase.messaging()` display `payload.notification` in the background and `onMessage` in `components/PushManager.tsx` handle foreground messages.
+   - Update `notificationclick` to read `payloadData.FCM_MSG?.data?.actionUrl` (in addition to `payloadData.actionUrl`) so click navigation still works.
+2. **Skip in `self.addEventListener("push", ...)` when `payload.notification` exists:**
+   - After parsing `payload`, add `if (payload.notification) return;` so `firebase.messaging()` handles `notification` payloads while the custom `push` listener still handles data-only payloads.
+3. **Remove `firebase.messaging()` from the service worker (full custom control):**
+   - Remove `const messaging = firebase.messaging();` from `public/firebase-messaging-sw.js` so only your custom `self.addEventListener("push", ...)` runs.
+   - `getToken(messaging, { serviceWorkerRegistration })` on the client still works with a standard service worker. To avoid showing an OS notification while a tab is focused alongside `onMessage`, check `self.clients.matchAll({ type: "window" })` for `client.focused` inside the `push` listener.

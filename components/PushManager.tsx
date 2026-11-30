@@ -57,6 +57,8 @@ export function PushManager({
   }, []);
 
   useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
     if ("Notification" in window) {
       const currentPerm = Notification.permission;
       setPermission(Notification.permission);
@@ -70,7 +72,7 @@ export function PushManager({
     // Listen to foreground notifications when tab is open
     getClientMessaging().then((messaging) => {
       if (!messaging) return;
-      onMessage(messaging, (payload) => {
+      unsubscribe = onMessage(messaging, (payload) => {
         console.log("Foreground message received:", payload);
         setNotification({
           title: payload.notification?.title || payload.data?.title,
@@ -78,6 +80,11 @@ export function PushManager({
         });
       });
     });
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, [retrieveToken]);
 
   const handleSubscribe = async () => {
