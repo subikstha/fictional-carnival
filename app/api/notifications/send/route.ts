@@ -92,16 +92,17 @@ export async function POST(request: Request) {
 
         sentAt: new Date().toISOString(),
       },
-      // webpush: {
-      //   headers: {
-      //     Urgency: "high",
-      //   },
-      //   notification: {
-      //     icon: "/favicon.ico",
-      //     badge: "/favicon.ico",
-      //     requireInteraction: true,
-      //   },
-      // },
+      webpush: {
+        headers: {
+          TTL: "86400",
+          Urgency: "high",
+        },
+        notification: {
+          icon: "/favicon.ico",
+          badge: "/favicon.ico",
+          requireInteraction: true,
+        },
+      },
     });
 
     console.log("Response back from the firebase", response);
@@ -111,6 +112,10 @@ export async function POST(request: Request) {
     response.responses.forEach((res, idx) => {
       if (!res.success) {
         const errCode = res.error?.code;
+        console.error(`FCM failed for token ${idx}:`, {
+          code: errCode,
+          message: res.error?.message,
+        });
         if (
           errCode === "messaging/registration-token-not-registered" ||
           errCode === "messaging/invalid-registration-token"
