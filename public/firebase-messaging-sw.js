@@ -24,6 +24,8 @@ self.addEventListener("push", (event) => {
   let payload;
   try {
     payload = event.data.json();
+    // To prevent multiple notifications return if notification
+    if (payload?.notification) return;
   } catch (error) {
     console.error("Failed to parse push data", error);
     return;
