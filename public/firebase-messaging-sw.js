@@ -31,6 +31,7 @@ self.addEventListener("notificationclick", (event) => {
         console.log("Origin of clientsArr", self.location.origin);
         // If a window is already open on this origin, focus it and navigate
         const fullUrl = new URL(targetUrl, self.location.origin).href;
+        console.log("This is the fllurl", fullUrl);
         for (const client of clientsArr) {
           if (client.url.startsWith(self.location.origin)) {
             client.postMessage({
