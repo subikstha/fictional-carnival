@@ -60,7 +60,8 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
-  const payloadData = event.notification.data || {};
+  const rawData = event.notification.data || {};
+  const payloadData = rawData.FCM_MSG?.data || rawData;
   const targetUrl = payloadData.actionUrl || payloadData.url || "/";
   // event.waitUntil guarantees that the Service Worker will stay alive until the entire .then() block finishes
   // This prevents premature termination
