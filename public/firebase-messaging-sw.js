@@ -13,6 +13,44 @@ if (!firebase.apps.length) {
   firebase.initializeApp(firebaseConfig);
 }
 
+// 2. Notification click handler, registered before firebase's own handler to override it
+self.addEventListener("notificationclick", (event) => {
+  event.stopImmediatePropagation();
+  event.notification.close();
+
+  const rawData = event.notification.data || {};
+  const payloadData = rawData.FCM_MSG?.data || rawData;
+  const targetUrl = payloadData.actionUrl || payloadData.url || "/";
+  // event.waitUntil guarantees that the Service Worker will stay alive until the entire .then() block finishes
+  // This prevents premature termination
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clientsArr) => {
+        console.log("This is the clientsArr", clientsArr);
+        console.log("Origin of clientsArr", self.location.origin);
+        // If a window is already open on this origin, focus it and navigate
+        const fullUrl = new URL(targetUrl, self.location.origin).href;
+        for (const client of clientsArr) {
+          if (client.url.startsWith(self.location.origin)) {
+            client.postMessage({
+              type: "FCM_ACTION",
+              payload: payloadData,
+            });
+            if ("navigate" in client) {
+              return client
+                .navigate(fullUrl)
+                .then((navigatedClient) => (navigatedClient || client).focus());
+            }
+            return client.focus();
+          }
+        }
+        // Otherwise open a new window to the target URL
+        return self.clients.openWindow(fullUrl);
+      }),
+  );
+});
+
 const messaging = firebase.messaging();
 
 // 1. Custom Push event handler
@@ -54,40 +92,6 @@ self.addEventListener("push", (event) => {
   };
 
   event.waitUntil(self.registration.showNotification(title, options));
-});
-
-// 2. Notification click handler
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-
-  const rawData = event.notification.data || {};
-  const payloadData = rawData.FCM_MSG?.data || rawData;
-  const targetUrl = payloadData.actionUrl || payloadData.url || "/";
-  // event.waitUntil guarantees that the Service Worker will stay alive until the entire .then() block finishes
-  // This prevents premature termination
-  event.waitUntil(
-    self.clients
-      .matchAll({ type: "window", includeUncontrolled: true })
-      .then((clientsArr) => {
-        console.log("This is the clientsArr", clientsArr);
-        console.log("Origin of clientsArr", self.location.origin);
-        // If a window is already open on this origin, focus it and navigate
-        for (const client of clientsArr) {
-          if (client.url.startsWith(self.location.origin)) {
-            client.postMessage({
-              type: "FCM_ACTION",
-              payload: payloadData,
-            });
-            if ("navigate" in client) {
-              client.navigate(targetUrl);
-            }
-            return client.focus();
-          }
-        }
-        // Otherwise open a new window to the target URL
-        return self.clients.openWindow(targetUrl);
-      }),
-  );
 });
 
 /*
