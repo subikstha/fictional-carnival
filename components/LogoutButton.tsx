@@ -27,16 +27,17 @@ export function LogoutButton() {
 
         console.log("Current token when logging out", currentToken);
         // Or pass the known token stored in state/storage
-        if (currentToken) {
-          await fetch("/api/notifications/unregister-token", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ token: currentToken }),
-          });
-        }
+        // Temporarily disable unregistering token for test
+        // if (currentToken) {
+        //   await fetch("/api/notifications/unregister-token", {
+        //     method: "POST",
+        //     headers: { "Content-Type": "application/json" },
+        //     body: JSON.stringify({ token: currentToken }),
+        //   });
+        // }
 
-        // Revoke the token on Google FCM servers
-        await deleteToken(messaging);
+        // // Revoke the token on Google FCM servers
+        // await deleteToken(messaging);
       }
     } catch (err) {
       console.error("Error cleaning up push token on logout:", err);

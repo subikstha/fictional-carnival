@@ -5,6 +5,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -36,7 +37,7 @@ export const deviceTokens = pgTable(
 
     // Unique per device token: ensures no duplicate entries and
     // smoothly re-assigns token if User B logs into the same browser as User A
-    token: text("token").notNull().unique(),
+    token: text("token").notNull(),
 
     deviceType: text("device_type").notNull().default("web"), // "web", "ios", "android"
     app: text("app").notNull().default("trialapp"),
@@ -49,7 +50,10 @@ export const deviceTokens = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (table) => [index("device_tokens_user_id_idx").on(table.userId)],
+  (table) => [
+    index("device_tokens_user_id_idx").on(table.userId),
+    uniqueIndex("device_tokens_user_token_ids").on(table.userId, table.token),
+  ],
 );
 
 // ─── Notifications Inbox ────────────────────────────────────────────────────
@@ -129,5 +133,7 @@ export type DeviceToken = typeof deviceTokens.$inferSelect;
 export type NewDeviceToken = typeof deviceTokens.$inferInsert;
 export type Notification = typeof notifications.$inferSelect;
 export type NewNotification = typeof notifications.$inferInsert;
-export type NotificationPreference = typeof notificationPreferences.$inferSelect;
-export type NewNotificationPreference = typeof notificationPreferences.$inferInsert;
+export type NotificationPreference =
+  typeof notificationPreferences.$inferSelect;
+export type NewNotificationPreference =
+  typeof notificationPreferences.$inferInsert;

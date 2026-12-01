@@ -37,9 +37,9 @@ export async function POST(request: Request) {
         deviceType: deviceType,
       })
       .onConflictDoUpdate({
-        target: deviceTokens.token,
+        target: [deviceTokens.userId, deviceTokens.token],
         set: {
-          userId: user.id,
+          // userId: user.id,
           deviceType: deviceType,
           updatedAt: new Date(),
         },
