@@ -56,6 +56,22 @@ export function PushManager({
     }
   }, []);
 
+  // Create an effect to register an event listener that listens for messages from SW
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+
+    function onSWMessage(evt: MessageEvent) {
+      if (evt.data?.newPushMessageArrival) {
+        console.log("New push message received");
+      }
+    }
+
+    navigator.serviceWorker.addEventListener("message", onSWMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener("message", onSWMessage);
+    };
+  }, []);
+
   useEffect(() => {
     let unsubscribe: (() => void) | undefined;
     let cancelled = false;

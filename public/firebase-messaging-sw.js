@@ -13,6 +13,20 @@ if (!firebase.apps.length) {
   firebase.initializeApp(firebaseConfig);
 }
 
+// Function to send message to the page from the SW
+async function sendMessage(msg) {
+  var allClients = await clients.matchAll({ includeUncontrolled: true });
+
+  return Promise.all(
+    allClients.map(function clientMsg(client) {
+      // Make a new message channel for each client that we are talking to
+      var chan = new MessageChannel(); // This creates two port one for the sw and one for the page
+      //chan.port1.onmessage = onMessage; // Listen for messages and route it to the onMessage handler
+      return client.postMessage(msg, [chan.port2]);
+    }),
+  );
+}
+
 // 2. Notification click handler, registered before firebase's own handler to override it
 self.addEventListener("notificationclick", (event) => {
   event.stopImmediatePropagation();
@@ -59,6 +73,8 @@ self.addEventListener("push", (event) => {
   console.log("[SW] Push event received");
 
   if (!event.data) return;
+  // Send message back to the page
+  const notifyClientsPromise = sendMessage({ newPushMessageArrival: true });
 
   let payload;
   try {
@@ -92,7 +108,12 @@ self.addEventListener("push", (event) => {
     data: clickData,
   };
 
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(
+    Promise.all([
+      notifyClientsPromise,
+      self.registration.showNotification(title, options),
+    ]),
+  );
 });
 
 /*
